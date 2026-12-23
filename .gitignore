@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Datasets and audio
+data/raw/*
+data/processed/*
+!data/samples/
+
+# Model weights
+models/*
+!models/.gitkeep
+
+# Environment variables
+.env
+.env.*
+
+# Checkpoints and logs
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

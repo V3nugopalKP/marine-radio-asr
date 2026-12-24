@@ -1,0 +1,30 @@
+
+# Deep Learning and Whisper
+torch>=2.2.0
+transformers>=4.40.0
+accelerate>=0.28.0
+huggingface_hub
+
+# Audio processing
+numpy
+scipy
+librosa
+soundfile
+
+# Data handling
+pandas
+scikit-learn
+tqdm
+
+# Evaluation
+jiwer
+evaluate
+datasets
+
+# Backend API
+fastapi
+uvicorn[standard]
+python-multipart
+
+# Utilities
+python-dotenv

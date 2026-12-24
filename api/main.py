@@ -8,6 +8,13 @@ from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import JSONResponse
 
+import random
+from pathlib import Path
+from fastapi.responses import FileResponse
+import tempfile
+
+from src.radio_simulator import simulate_radio_audio
+
 from src.model_loader import load_model
 
 app = FastAPI(
@@ -118,4 +125,78 @@ async def transcribe(
         raise HTTPException(
             status_code=400,
             detail=f"Audio processing failed: {str(e)}"
+        )
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+NOISE_DIR = BASE_DIR / "data" / "noise" / "audio"
+
+
+@app.post("/simulate")
+async def simulate(
+    audio: UploadFile = File(...),
+    snr_db: int = Form(...)
+):
+    if snr_db not in [0, 10]:
+        raise HTTPException(
+            status_code=400,
+            detail="SNR must be either 0 or 10 dB"
+        )
+
+    try:
+        # Read uploaded speech
+        audio_bytes = await audio.read()
+        waveform, sample_rate = sf.read(io.BytesIO(audio_bytes))
+
+        if waveform.ndim > 1:
+            waveform = np.mean(waveform, axis=1)
+
+        # Select a random environmental noise file
+        noise_files = list(NOISE_DIR.rglob("*.wav"))
+
+        if not noise_files:
+            raise HTTPException(
+                status_code=500,
+                detail="No environmental noise WAV files found"
+            )
+
+        selected_noise = random.choice(noise_files)
+
+        noise, noise_sr = sf.read(str(selected_noise))
+
+        if noise.ndim > 1:
+            noise = np.mean(noise, axis=1)
+
+        # Generate radio-style audio
+        noisy_audio, output_sr = simulate_radio_audio(
+            waveform,
+            sample_rate,
+            noise,
+            noise_sr,
+            snr_db
+        )
+
+        # Save temporary WAV output
+        with tempfile.NamedTemporaryFile(
+            suffix=".wav",
+            delete=False
+        ) as temp_file:
+
+            output_path = temp_file.name
+
+        sf.write(output_path, noisy_audio, output_sr)
+
+        return FileResponse(
+            output_path,
+            media_type="audio/wav",
+            filename="radio_simulated.wav",
+            background=None
+        )
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Simulation failed: {str(e)}"
         )

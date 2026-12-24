@@ -1,3 +1,4 @@
+
 # Python
 __pycache__/
 *.py[cod]
@@ -7,7 +8,9 @@ venv/
 # Datasets and audio
 data/raw/*
 data/processed/*
+data/noise/*
 !data/samples/
+!data/samples/.gitkeep
 
 # Model weights
 models/*

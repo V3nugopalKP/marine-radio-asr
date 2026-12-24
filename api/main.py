@@ -1,21 +1,28 @@
 
-import time
 import io
-import soundfile as sf
-import numpy as np
-
-from pathlib import Path
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.responses import JSONResponse
-
+import time
 import random
-from pathlib import Path
-from fastapi.responses import FileResponse
 import tempfile
+from pathlib import Path
 
+import numpy as np
+import soundfile as sf
+import torch
+import librosa
+
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
+
+from src.model_loader import load_model, load_baseline_model
 from src.radio_simulator import simulate_radio_audio
 
-from src.model_loader import load_model
+from fastapi.middleware.cors import CORSMiddleware
+
+
+# --------------------------------------------------
+# APPLICATION CONFIGURATION
+# --------------------------------------------------
 
 app = FastAPI(
     title="Radio Speech Recognition API",
@@ -23,94 +30,160 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Load fine-tuned model once when API starts
-processor = None
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5500",
+        "http://localhost:5500"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+NOISE_DIR = BASE_DIR / "data" / "noise" / "audio"
+
+# Model variables
+finetuned_processor = None
 finetuned_model = None
+
+baseline_processor = None
+baseline_model = None
+
 model_ready = False
 
 
+# --------------------------------------------------
+# MODEL INITIALIZATION
+# --------------------------------------------------
+
 @app.on_event("startup")
 def startup_event():
-    global processor, finetuned_model, model_ready
+    global finetuned_processor, finetuned_model
+    global baseline_processor, baseline_model, model_ready
 
     try:
-        processor, finetuned_model = load_model()
+        print("Loading fine-tuned Whisper model...")
+
+        finetuned_processor, finetuned_model = load_model()
+
+        print("Loading baseline Whisper model...")
+
+        baseline_processor, baseline_model = load_baseline_model()
+
         model_ready = True
-        print("API model initialization complete.")
+
+        print("Both models loaded successfully.")
 
     except Exception as e:
         model_ready = False
         print(f"Model loading failed: {e}")
 
 
+# --------------------------------------------------
+# AUDIO UTILITY
+# --------------------------------------------------
+
+def read_audio(audio_bytes):
+    """Read uploaded audio and convert it to mono 16 kHz."""
+
+    waveform, sample_rate = sf.read(
+        io.BytesIO(audio_bytes),
+        dtype="float32"
+    )
+
+    if waveform.ndim > 1:
+        waveform = np.mean(waveform, axis=1)
+
+    if sample_rate != 16000:
+        waveform = librosa.resample(
+            waveform,
+            orig_sr=sample_rate,
+            target_sr=16000
+        )
+
+    return waveform.astype(np.float32), 16000
+
+
+# --------------------------------------------------
+# GET /health
+# --------------------------------------------------
+
 @app.get("/health")
 def health():
+
     return {
         "status": "healthy" if model_ready else "not_ready",
         "ready": model_ready,
         "models": {
-            "finetuned": "loaded" if finetuned_model else "not_loaded",
-            "baseline": "not_configured"
+            "baseline": (
+                "loaded" if baseline_model is not None else "not_loaded"
+            ),
+            "finetuned": (
+                "loaded" if finetuned_model is not None else "not_loaded"
+            )
         }
     }
 
+
+# --------------------------------------------------
+# POST /transcribe
+# --------------------------------------------------
 
 @app.post("/transcribe")
 async def transcribe(
     audio: UploadFile = File(...),
     model: str = Form("finetuned")
 ):
+
     if not model_ready:
         raise HTTPException(
             status_code=503,
-            detail="Model is not ready"
+            detail="Models are not ready"
         )
 
-    if model != "finetuned":
+    if model == "finetuned":
+        selected_model = finetuned_model
+        selected_processor = finetuned_processor
+
+    elif model == "baseline":
+        selected_model = baseline_model
+        selected_processor = baseline_processor
+
+    else:
         raise HTTPException(
             status_code=400,
-            detail="Only finetuned model is currently available"
+            detail="Model must be baseline or finetuned"
         )
 
     try:
         audio_bytes = await audio.read()
 
-        waveform, sample_rate = sf.read(
-            io.BytesIO(audio_bytes)
-        )
-
-        # Convert stereo to mono
-        if waveform.ndim > 1:
-            waveform = np.mean(waveform, axis=1)
-
-        # Resample to 16 kHz if necessary
-        if sample_rate != 16000:
-            import librosa
-            waveform = librosa.resample(
-                waveform.astype(np.float32),
-                orig_sr=sample_rate,
-                target_sr=16000
+        if not audio_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail="Uploaded audio is empty"
             )
 
-        waveform = waveform.astype(np.float32)
+        waveform, sample_rate = read_audio(audio_bytes)
 
-        inputs = processor(
+        inputs = selected_processor(
             waveform,
-            sampling_rate=16000,
+            sampling_rate=sample_rate,
             return_tensors="pt"
         )
 
         start_time = time.perf_counter()
 
-        import torch
         with torch.inference_mode():
-            predicted_ids = finetuned_model.generate(
+            predicted_ids = selected_model.generate(
                 inputs.input_features
             )
 
         processing_time = time.perf_counter() - start_time
 
-        transcript = processor.batch_decode(
+        transcript = selected_processor.batch_decode(
             predicted_ids,
             skip_special_tokens=True
         )[0]
@@ -121,21 +194,26 @@ async def transcribe(
             "model": model
         }
 
+    except HTTPException:
+        raise
+
     except Exception as e:
         raise HTTPException(
-            status_code=400,
-            detail=f"Audio processing failed: {str(e)}"
+            status_code=500,
+            detail=f"Transcription failed: {str(e)}"
         )
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-NOISE_DIR = BASE_DIR / "data" / "noise" / "audio"
 
+# --------------------------------------------------
+# POST /simulate
+# --------------------------------------------------
 
 @app.post("/simulate")
 async def simulate(
     audio: UploadFile = File(...),
     snr_db: int = Form(...)
 ):
+
     if snr_db not in [0, 10]:
         raise HTTPException(
             status_code=400,
@@ -143,30 +221,37 @@ async def simulate(
         )
 
     try:
-        # Read uploaded speech
         audio_bytes = await audio.read()
-        waveform, sample_rate = sf.read(io.BytesIO(audio_bytes))
 
-        if waveform.ndim > 1:
-            waveform = np.mean(waveform, axis=1)
+        if not audio_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail="Uploaded audio is empty"
+            )
 
-        # Select a random environmental noise file
+        waveform, sample_rate = read_audio(audio_bytes)
+
+        # Find available environmental noise files
         noise_files = list(NOISE_DIR.rglob("*.wav"))
 
         if not noise_files:
             raise HTTPException(
                 status_code=500,
-                detail="No environmental noise WAV files found"
+                detail=f"No noise WAV files found in {NOISE_DIR}"
             )
 
+        # Select random noise recording
         selected_noise = random.choice(noise_files)
 
-        noise, noise_sr = sf.read(str(selected_noise))
+        noise, noise_sr = sf.read(
+            str(selected_noise),
+            dtype="float32"
+        )
 
         if noise.ndim > 1:
             noise = np.mean(noise, axis=1)
 
-        # Generate radio-style audio
+        # Generate noisy radio audio
         noisy_audio, output_sr = simulate_radio_audio(
             waveform,
             sample_rate,
@@ -175,28 +260,40 @@ async def simulate(
             snr_db
         )
 
-        # Save temporary WAV output
+        # Create temporary WAV file
         with tempfile.NamedTemporaryFile(
             suffix=".wav",
             delete=False
         ) as temp_file:
 
-            output_path = temp_file.name
+            output_path = Path(temp_file.name)
 
-        sf.write(output_path, noisy_audio, output_sr)
+        try:
+            sf.write(
+                str(output_path),
+                noisy_audio,
+                output_sr,
+                subtype="PCM_16"
+            )
 
-        return FileResponse(
-            output_path,
-            media_type="audio/wav",
-            filename="radio_simulated.wav",
-            background=None
-        )
+            return FileResponse(
+                path=str(output_path),
+                media_type="audio/wav",
+                filename="radio_simulated.wav",
+                background=BackgroundTask(
+                    lambda: output_path.unlink(missing_ok=True)
+                )
+            )
+
+        except Exception:
+            output_path.unlink(missing_ok=True)
+            raise
 
     except HTTPException:
         raise
 
     except Exception as e:
         raise HTTPException(
-            status_code=400,
-            detail=f"Simulation failed: {str(e)}"
+            status_code=500,
+            detail=f"Radio simulation failed: {str(e)}"
         )

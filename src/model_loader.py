@@ -41,6 +41,27 @@ def load_model():
     return processor, model
 
 
+def load_baseline_model():
+    """Load the original Whisper Tiny English model."""
+
+    model_name = "openai/whisper-tiny.en"
+
+    print("Loading baseline Whisper model...")
+
+    processor = WhisperProcessor.from_pretrained(model_name)
+
+    model = WhisperForConditionalGeneration.from_pretrained(
+        model_name
+    )
+
+    model.to(DEVICE)
+    model.eval()
+
+    print("Baseline model loaded successfully.")
+
+    return processor, model
+
+
 if __name__ == "__main__":
     processor, model = load_model()
     print("Device:", DEVICE)

@@ -1,0 +1,67 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Radio Speech Recognition</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="container">
+        <header>
+            <h1>Radio Speech Recognition</h1>
+            <p>Speech recognition under environmental radio noise</p>
+        </header>
+
+        <section class="panel">
+            <h2>Upload Speech</h2>
+            <input type="file" id="audioFile" accept=".wav,audio/*">
+            <p id="fileInfo">Choose a WAV or supported audio file (up to 30 seconds).</p>
+
+            <button id="processBtn">Process Audio</button>
+            <p id="status"></p>
+        </section>
+
+        <section class="panel">
+            <h2>Radio Noise Simulation</h2>
+            <label for="snr">Select noise condition:</label>
+            <select id="snr">
+                <option value="clean">Clean</option>
+                <option value="10">10 dB SNR</option>
+                <option value="0">0 dB SNR</option>
+            </select>
+
+            <button id="simulateBtn">Generate Radio Audio</button>
+
+            <div class="audio-section">
+                <h3>Original Audio</h3>
+                <audio id="originalAudio" controls></audio>
+
+                <h3>Simulated Radio Audio</h3>
+                <audio id="radioAudio" controls></audio>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Transcription Comparison</h2>
+
+            <div class="comparison">
+                <div class="result">
+                    <h3>Baseline Whisper</h3>
+                    <p id="baselineText">Waiting for audio...</p>
+                    <p id="baselineTime"></p>
+                </div>
+
+                <div class="result">
+                    <h3>Fine-tuned Whisper</h3>
+                    <p id="finetunedText">Waiting for audio...</p>
+                    <p id="finetunedTime"></p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>

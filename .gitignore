@@ -34,3 +34,6 @@ models/*
 # OS
 .DS_Store
 Thumbs.db
+
+# ESC-50 noise data - do not commit
+data/noise

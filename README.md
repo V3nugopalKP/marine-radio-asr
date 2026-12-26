@@ -287,21 +287,50 @@ The Docker URLs use the Nginx gateway. The `/api/` prefix is removed by Nginx be
 
 ## 8. Experimental Results
 
-The following table is used to compare recognition performance under different audio conditions.
+### 8.1 Word Error Rate (WER)
+
+The following table compares recognition performance under different audio conditions.
 
 | Model | Clean WER | 10 dB WER | 0 dB WER |
 |---|---:|---:|---:|
 | Baseline Whisper Tiny | 7.40% | 17.32% | 56.33% |
 | Fine-tuned Whisper Tiny | 6.51% | 15.22% | 51.83% |
 
-**Hardware and inference performance**
+Fine-tuning improved recognition performance across all three conditions.
 
-| Parameter | Result |
+### 8.2 Hardware Configuration
+
+| Parameter | Specification |
 |---|---|
-| Computer configuration | To be added |
+| Computer | Windows laptop |
+| CPU | 11th Gen Intel Core i5-1135G7 @ 2.40 GHz |
+| RAM | 7.73 GB (approximately 8 GB) |
 | Inference device | CPU |
-| Baseline time per second of audio | To be measured |
-| Fine-tuned time per second of audio | To be measured |
+| Test samples | 361 per condition |
+
+### 8.3 CPU Inference Benchmark
+
+Inference time was measured locally using CPU execution. The time per second of audio represents the Real-Time Factor (RTF).
+
+| Model | Condition | Samples | Average inference time (sec/sample) | Time per second of audio (RTF) |
+|---|---|---:|---:|---:|
+| Baseline | Clean | 361 | 0.9092 | 0.1126 |
+| Baseline | 10 dB | 361 | 1.4376 | 0.1780 |
+| Baseline | 0 dB | 361 | 1.3045 | 0.1615 |
+| Fine-tuned | Clean | 361 | 1.0382 | 0.1285 |
+| Fine-tuned | 10 dB | 361 | 1.0713 | 0.1326 |
+| Fine-tuned | 0 dB | 361 | 1.1539 | 0.1428 |
+
+**Observations:**
+
+- Both models achieved RTF values below 1, indicating faster-than-real-time model generation.
+- The fine-tuned model achieved lower RTF under 10 dB and 0 dB noise conditions.
+- The baseline model was slightly faster under clean conditions.
+- Fine-tuning improved WER across all three audio conditions.
+
+Complete benchmark results are available in `results/cpu_benchmark.csv`.
+
+
 
 ## 9. Dataset and Licensing
 

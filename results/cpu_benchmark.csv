@@ -1,0 +1,7 @@
+model,condition,samples,total_audio_duration_sec,total_inference_time_sec,avg_inference_time_sec,time_per_second_audio
+Baseline,clean,361,2916.25,328.24,0.9092,0.1126
+Baseline,10dB,361,2916.25,518.97,1.4376,0.178
+Baseline,0dB,361,2916.25,470.92,1.3045,0.1615
+Fine-tuned,clean,361,2916.25,374.79,1.0382,0.1285
+Fine-tuned,10dB,361,2916.25,386.75,1.0713,0.1326
+Fine-tuned,0dB,361,2916.25,416.55,1.1539,0.1428

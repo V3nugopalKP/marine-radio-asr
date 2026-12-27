@@ -92,7 +92,7 @@ The reviewer can start the complete application using Docker Compose.
 
 ```bash
 git clone https://github.com/V3nugopalKP/marine-radio-asr.git
-cd radio-speech-recognition
+cd marine-radio-asr
 ```
 
 **Step 2: Start the application**

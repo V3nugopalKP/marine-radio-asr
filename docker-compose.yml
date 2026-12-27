@@ -3,10 +3,7 @@ services:
   noise-downloader:
     build:
       context: .
-      dockerfile: Dockerfile
-    command: python scripts/download_noise.py
-    volumes:
-      - ./data/noise:/app/data/noise
+      dockerfile: Dockerfile.downloader
 
   api:
     build:

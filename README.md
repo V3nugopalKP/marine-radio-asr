@@ -138,7 +138,7 @@ docker compose down
 
 ```bash
 git clone https://github.com/V3nugopalKP/marine-radio-asr.git
-cd radio-speech-recognition
+cd marine-radio-asr
 ```
 
 **Step 2: Create and activate a virtual environment**

@@ -13,12 +13,25 @@ MODEL_DIR = BASE_DIR / "models" / "fine_tuned" / "whisper_radio_finetuned_final"
 DEVICE = torch.device("cpu")
 
 
-def load_model():
-    """Load the fine-tuned Whisper model and processor."""
 
-    if not MODEL_DIR.exists():
-        raise FileNotFoundError(
-            f"Fine-tuned model not found: {MODEL_DIR}"
+def load_model():
+    """Load the fine-tuned Whisper model, downloading it if missing."""
+
+    HF_MODEL_ID = "V3nug0pal/radio-whisper-tiny-finetuned"
+
+    # Download model if it is not available locally
+    if not MODEL_DIR.exists() or not (MODEL_DIR / "model.safetensors").exists():
+
+        from huggingface_hub import snapshot_download
+
+        print("Fine-tuned model not found locally.")
+        print("Downloading model from Hugging Face...")
+
+        MODEL_DIR.mkdir(parents=True, exist_ok=True)
+
+        snapshot_download(
+            repo_id=HF_MODEL_ID,
+            local_dir=str(MODEL_DIR)
         )
 
     print("Loading fine-tuned Whisper model...")
@@ -39,6 +52,7 @@ def load_model():
     print("Whisper model loaded successfully.")
 
     return processor, model
+
 
 
 def load_baseline_model():

@@ -4,6 +4,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.downloader
+    volumes:
+      - noise_data:/app/data/noise
 
   api:
     build:
@@ -14,7 +16,7 @@ services:
       - "8000"
     volumes:
       - ./models:/app/models
-      - ./data/noise:/app/data/noise
+      - noise_data:/app/data/noise:ro
     environment:
       - PYTHONUNBUFFERED=1
     depends_on:
@@ -33,3 +35,6 @@ services:
     depends_on:
       - api
     restart: unless-stopped
+
+volumes:
+  noise_data:
